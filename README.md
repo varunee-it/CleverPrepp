@@ -8,7 +8,8 @@ CleverPrep transforms static academic PDFs and lecture notes into active study w
 
 ## 1. Deployment Status
 
-- **Live Application URL:** `Deployment pending` *(Not yet deployed to a public host; run locally via Docker Compose or Node.js below.)*
+- **Live Application URL (Frontend):** [https://cleverprep-t9r6.onrender.com/](https://cleverprep-t9r6.onrender.com/)
+- **Backend Health Check:** [https://cleverprep-backend.onrender.com/api/test](https://cleverprep-backend.onrender.com/api/test) (Live)
 - **Local Health Check:** `http://localhost:5050/api/test`
 - **Repository URL:** [https://github.com/varunee-it/CleverPrepp.git](https://github.com/varunee-it/CleverPrepp.git)
 
