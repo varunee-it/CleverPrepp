@@ -62,7 +62,7 @@ export const processPodcastAudio = async (podcastId) => {
                     );
                     
                 } catch (err) {
-                    console.error(`[Worker] Failed to generate audio for Chapter ${index}:`, err.message);
+                    console.error(`[Worker] Failed to generate audio for Chapter ${index}:`, err?.message || err);
                     await Podcast.updateOne(
                         { _id: podcast._id },
                         { $set: { [`audioStatus.${index}`]: 'failed' } }

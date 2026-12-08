@@ -109,10 +109,16 @@ const generateEdgeAudio = async (text, voiceName, outputPath, options = {}) => {
     const tts = new EdgeTTS({
         voice: voiceId,
         lang: isIndian ? 'en-IN' : (isUK ? 'en-GB' : 'en-US'),
-        outputFormat: 'audio-24khz-48kbitrate-mono-mp3'
+        outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
+        timeout: 25000
     });
     
-    await tts.ttsPromise(text, outputPath);
+    try {
+        await tts.ttsPromise(text, outputPath);
+    } catch (err) {
+        if (err instanceof Error) throw err;
+        throw new Error(typeof err === 'string' ? err : JSON.stringify(err));
+    }
     return outputPath;
 };
 
@@ -235,7 +241,7 @@ export const generateMultiVoiceChapterAudio = async (segments, teacherVoiceName,
                 3,
                 [1000, 2000, 4000],
                 (attempt, max, error) => {
-                    console.log(`[Retry] Chunk ${i+1} TTS attempt ${attempt} of ${max} failed: ${error.message}`);
+                    console.log(`[Retry] Chunk ${i+1} TTS attempt ${attempt} of ${max} failed: ${error?.message || error}`);
                 },
                 60000
             );

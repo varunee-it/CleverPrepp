@@ -283,7 +283,13 @@ export const getChapterAudio = async (req, res, next) => {
                 chapter.segments, 
                 teacherVoice, 
                 studentVoice, 
-                audioPath
+                audioPath,
+                {
+                    podcastId: podcast._id.toString(),
+                    chapterIndex: index,
+                    accent,
+                    language
+                }
             );
             
             podcast.audioStatus[index] = 'ready';

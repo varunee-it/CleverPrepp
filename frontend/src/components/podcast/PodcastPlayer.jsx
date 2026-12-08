@@ -465,7 +465,8 @@ const PodcastPlayer = ({ podcast: initialPodcast }) => {
   const readyCount = podcast?.audioStatus ? podcast.audioStatus.filter(s => s === 'ready').length : totalChapters;
   const anyGenerating = podcast?.audioStatus && podcast.audioStatus.some(s => s !== 'ready');
   const generatingChapterIndex = podcast?.audioStatus?.findIndex(s => s === 'generating') ?? -1;
-  const generatingBlocks = podcast?.chapters?.[generatingChapterIndex]?.segments?.length || 18;
+  const activeBlockChapterIndex = generatingChapterIndex !== -1 ? generatingChapterIndex : currentChapter;
+  const generatingBlocks = podcast?.chapters?.[activeBlockChapterIndex]?.segments?.length || 0;
 
   if (!podcast?.chapters || podcast.chapters.length === 0) {
       return (
@@ -721,9 +722,17 @@ const PodcastPlayer = ({ podcast: initialPodcast }) => {
                       </div>
                       
                       <div className="flex flex-col gap-3">
-                          <div className="text-slate-300 text-sm font-medium flex justify-between">
-                              <span>Generating Chapter {generatingChapterIndex !== -1 ? generatingChapterIndex + 1 : currentChapter + 1}...</span>
-                              <span className="text-slate-400">{generatingBlocks} dialogue blocks processed</span>
+                          <div className="text-slate-300 text-sm font-medium flex justify-between gap-2 flex-wrap">
+                              <span>
+                                  {currentStatus === 'failed' && generatingChapterIndex === -1
+                                      ? `Audio generation failed for Chapter ${currentChapter + 1}`
+                                      : `Generating Chapter ${generatingChapterIndex !== -1 ? generatingChapterIndex + 1 : currentChapter + 1}...`}
+                              </span>
+                              <span className="text-slate-400">
+                                  {currentStatus === 'failed' && generatingChapterIndex === -1
+                                      ? `${generatingBlocks} dialogue blocks pending retry`
+                                      : `${generatingBlocks} dialogue blocks processed`}
+                              </span>
                           </div>
                           
                           <div className="flex gap-2 flex-wrap">
@@ -765,7 +774,8 @@ const PodcastPlayer = ({ podcast: initialPodcast }) => {
                   {isGenerating && hasStarted && (
                       <div className="absolute top-[40%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-auto">
                           <div className="bg-slate-800 text-slate-200 px-5 py-2.5 rounded-full text-sm font-bold shadow-2xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                              <Lock size={16} className="text-emerald-400" /> 🎙️ Preparing audio...
+                              <Lock size={16} className={currentStatus === 'failed' ? 'text-red-400' : 'text-emerald-400'} />
+                              {currentStatus === 'failed' ? 'Audio failed — retry above' : '🎙️ Preparing audio...'}
                           </div>
                       </div>
                   )}

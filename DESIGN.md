@@ -6,7 +6,7 @@
 
 ---
 
-## 1. System Architecture Overview
+## 1. System Architecture
 
 CleverPrep follows a decoupled client-server architecture separating presentation, API routing, domain business logic, data persistence, and third-party AI/TTS providers.
 
@@ -18,14 +18,14 @@ flowchart TD
 
     subgraph ServerLayer ["Application & Domain Layer (Express 5)"]
         APIRouter["API Router (/api/*) + Auth Middleware"]
-        Controllers["Domain Controllers (Doc, Quiz, Flashcard, Focus, Podcast)"]
-        StudyService["StudyProgressService (XP, Streaks, Caps)"]
+        Controllers["Domain Controllers (Document, Quiz, Flashcard Set, Focus Session, Podcast)"]
+        StudyService["StudyProgressService (Experience Points, Daily Streak, Daily Caps)"]
         APIRouter --> Controllers --> StudyService
     end
 
     subgraph DataLayer ["Persistence Layer (MongoDB)"]
-        MongoDB[("Mongoose Schema Collections")]
-        GridFS[("MongoDB GridFS (PDF & Avatar Chunks)")]
+        MongoDB[("Mongoose Schema Models")]
+        GridFS[("MongoDB GridFS (Document PDF Chunks)")]
         Controllers <--> GridFS
         Controllers & StudyService <--> MongoDB
     end
@@ -43,59 +43,59 @@ flowchart TD
 
 ## 2. Five Product Rules Enforced in Code
 
-### Rule 1: Daily Streak XP Threshold ($\ge 50$ XP)
+### Rule 1: Daily Streak Experience Points (XP) Threshold ($\ge 50$ XP)
 
-- **Explanation:** To earn or increment a consecutive daily study streak, a student must accumulate at least **50 XP** in their local calendar day.
-- **Why It Exists:** Ensures students engage in meaningful study effort (e.g. reviewing 50 cards or studying 25 minutes) rather than superficial daily logins.
-- **Implementation:** [backend/services/studyProgressService.js:114](backend/services/studyProgressService.js#L114) and [backend/config/gamification.js:2](backend/config/gamification.js#L2).
+- **Explanation:** To earn or increment a consecutive **Daily Streak**, a **User Profile** must accumulate at least **50 Experience Points (XP)** in its local calendar day.
+- **Why It Exists:** Ensures each **User Profile** engages in meaningful study effort (such as reviewing 50 **Cards** or completing a 25-minute **Focus Session**) rather than superficial daily sign-ins.
+- **Implementation:** [backend/services/studyProgressService.js:111-118](backend/services/studyProgressService.js#L111-L118) and [backend/config/gamification.js:2](backend/config/gamification.js#L2).
   ```javascript
   const todaySessions = await StudySession.find({ userId, localDate });
-  const todayTotalPoints = todaySessions.reduce(
-    (acc, curr) => acc + curr.pointsEarned,
-    0,
-  );
+  const todayTotalPoints = todaySessions.reduce((acc, curr) => acc + curr.pointsEarned, 0);
+
   if (todayTotalPoints >= STUDY_CONFIG.DAILY_STREAK_THRESHOLD) {
-    /* advance streak */
+    /* advance Daily Streak */
   }
   ```
-- **Violation Behavior:** If a user earns $< 50$ XP in a day, streak is not incremented. Missing a day resets `currentStreak` to 1.
+- **Violation Behavior:** If a **User Profile** earns $< 50$ **Experience Points (XP)** in a local calendar day, the **Daily Streak** is not incremented. Missing a calendar day resets `currentStreak` to `1` upon the next qualifying day (or `0` via streak decay on profile retrieval).
 
-### Rule 2: Focus Session Daily XP Cap (500 XP Anti-Farming)
+### Rule 2: Focus Session Daily Experience Points (XP) Cap (500 XP Anti-Farming)
 
-- **Explanation:** A student can earn at most **500 XP per calendar day** from Pomodoro focus sessions (2 XP/min, max 250 minutes).
-- **Why It Exists:** Prevents leaderboard and level farming from unattended timers running in background tabs.
-- **Implementation:** [backend/services/studyProgressService.js:76-79](backend/services/studyProgressService.js#L76-L79) and [backend/config/gamification.js:3](backend/config/gamification.js#L3).
+- **Explanation:** A **User Profile** can earn at most **500 Experience Points (XP) per local calendar day** from **Focus Sessions** (`2 XP/min`, capped at 250 minutes).
+- **Why It Exists:** Prevents artificial **Experience Points (XP)** and **Gamification Level** farming from unattended **Focus Session** timers left running in background browser tabs.
+- **Implementation:** [backend/services/studyProgressService.js:73-80](backend/services/studyProgressService.js#L73-L80) and [backend/config/gamification.js:3](backend/config/gamification.js#L3).
   ```javascript
   if (todayFocusPoints + pointsEarned > STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY) {
-    pointsEarned = Math.max(
-      0,
-      STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY - todayFocusPoints,
-    );
+    pointsEarned = Math.max(0, STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY - todayFocusPoints);
+    console.log(`[StudyProgress] Focus XP capped for user ${userId}. Earned: ${pointsEarned}`);
   }
   ```
-- **Violation Behavior:** Session duration is recorded for analytics, but awarded XP is clamped to the remaining allowance or 0 once 500 XP is reached.
+- **Violation Behavior:** The **Focus Session** duration is still recorded in the **Study Session** for analytics, but awarded **Experience Points (XP)** are clamped to the remaining daily allowance or `0` once the 500 XP cap is reached.
 
-### Rule 3: Study Activity Idempotency & Duplicate Prevention
+### Rule 3: Study Session Idempotency & Duplicate Prevention
 
-- **Explanation:** Repeated submissions of the same activity event must not credit XP or advance streaks multiple times.
-- **Why It Exists:** Prevents duplicate XP awards from flaky network retries or client offline-queue re-transmissions.
+- **Explanation:** Repeated recordings of the same **Study Session** (same `userId` and `idempotencyKey`) must not award **Experience Points (XP)** or advance the **Daily Streak** multiple times.
+- **Why It Exists:** Prevents duplicate **Experience Points (XP)** awards caused by flaky network retries or client offline-queue re-transmissions.
 - **Implementation:** [backend/services/studyProgressService.js:52-65](backend/services/studyProgressService.js#L52-L65) and [backend/models/StudySession.js:48-52](backend/models/StudySession.js#L48-L52) (`sparse: true, unique: true`).
   ```javascript
   if (idempotencyKey) {
-    const existingSession = await StudySession.findOne({
-      userId,
-      idempotencyKey,
-    });
-    if (existingSession)
-      return { session: existingSession, xpEarned: 0, todayXP: 0 };
+    const existingSession = await StudySession.findOne({ userId, idempotencyKey });
+    if (existingSession) {
+      return {
+        session: existingSession,
+        xpEarned: 0,
+        totalXP: user.studyStats?.totalPoints || 0,
+        currentStreak: user.studyStats?.currentStreak || 0,
+        todayXP: 0
+      };
+    }
   }
   ```
-- **Violation Behavior:** Returns the cached session with `xpEarned: 0` and HTTP 200 without increasing user XP.
+- **Violation Behavior:** Returns the existing **Study Session** with `xpEarned: 0` and HTTP 200 without increasing the **User Profile** total **Experience Points (XP)**.
 
-### Rule 4: Quiz Resubmission Lock & Retake
+### Rule 4: Quiz Completion Lock & Retake Reset
 
-- **Explanation:** Once a quiz is submitted and graded, it cannot be submitted again without an explicit reset.
-- **Why It Exists:** Prevents answer tampering where a student inspects correct answers in results and resubmits for 100% score.
+- **Explanation:** Once a **Quiz** is completed and graded (`completedAt` is recorded), new **User Answers** cannot be graded against it again unless an explicit retake reset is performed.
+- **Why It Exists:** Prevents **User Answer** tampering where a **User Profile** inspects the correct answers in **Quiz** results and re-grades the same **Quiz** for a 100% **Score**.
 - **Implementation:** [backend/controllers/quizController.js:90-97](backend/controllers/quizController.js#L90-L97) and reset endpoint at [backend/controllers/quizController.js:280-307](backend/controllers/quizController.js#L280-L307).
   ```javascript
   if (quiz.completedAt) {
@@ -106,57 +106,58 @@ flowchart TD
     });
   }
   ```
-- **Violation Behavior:** Rejects submission with HTTP 400 (`"Quiz already completed"`). User must call `POST /api/quizzes/:id/retake` to reset `completedAt: null`.
+- **Violation Behavior:** Rejects the request with HTTP 400 (`"Quiz already completed"`). The **User Profile** must call `POST /api/quizzes/:id/retake` to clear `userAnswers`, reset `score` to `0`, and set `completedAt: null`.
 
-### Rule 5: Mandatory Email Verification for Credential Login
+### Rule 5: Mandatory Email Verification for Credential Sign-In
 
-- **Explanation:** Email/password accounts must verify their email via OTP before receiving an authenticated JWT.
-- **Why It Exists:** Prevents unverified accounts from consuming external API resources (Gemini and TTS).
+- **Explanation:** Email-and-password **User Profiles** must complete **Pending User** OTP email verification before receiving an authenticated JWT.
+- **Why It Exists:** Prevents unverified **User Profiles** from consuming external AI and speech synthesis resources.
 - **Implementation:** [backend/controllers/authController.js:222-231](backend/controllers/authController.js#L222-L231).
   ```javascript
   const isVerified = Boolean(user.isEmailVerified || user.emailVerified);
   if (!isVerified) {
-    return res.status(400).json({
-      success: false,
-      error: "Please verify your email before signing in.",
-      statusCode: 400,
-      notVerified: true,
-    });
+      return res.status(400).json({
+          success: false,
+          error: "Please verify your email before signing in.",
+          statusCode: 400,
+          notVerified: true,
+          email: user.email,
+      });
   }
   ```
-- **Violation Behavior:** Returns HTTP 400 (`notVerified: true`). Login page redirects to `/verify-email`.
+- **Violation Behavior:** Returns HTTP 400 (`notVerified: true`), and the client redirects the unverified **User Profile** to `/verify-email`.
 
 ---
 
 ## 3. Three Real Design Decisions
 
-### Decision 1: MongoDB GridFS for Binary Document & Media Persistence
+### Decision 1: MongoDB GridFS for Document Persistence
 
-- **Problem Solved:** Academic PDFs and generated podcast audio cannot reside on local container filesystems (ephemeral disks wiped on Docker/Render restart), and raw binary buffers exceed MongoDB's 16 MB BSON document limit.
+- **Issue Solved:** Uploaded **Document** PDFs cannot safely rely on local container disks (ephemeral container storage is wiped on restart), and raw binary PDFs can exceed MongoDB's 16 MB BSON limit.
 - **Named Principle:** **Separation of Concerns & Infrastructure Decoupling.**
-- **Code Locations:** [backend/utils/gridfs.js:25-51](backend/utils/gridfs.js#L25-L51), [backend/controllers/documentController.js:43-55](backend/controllers/documentController.js#L43-L55).
-- **Before / Alternative Design:** Local disk file storage in `uploads/` (`app.use('/uploads')` in [backend/server.js:62](backend/server.js#L62)).
-- **Why New Approach Is Better:** Chunks binaries into 255 KB blocks inside MongoDB (`documents.files` and `documents.chunks`), providing self-contained, cloud-portable storage without an external AWS S3 dependency.
-- **Historical Note:** _Prior local-disk controller commit history is unverified in Git; inferred from legacy `uploads/` directory artifacts._
+- **Before (Local Disk Storage):** Legacy **Document** persistence wrote PDF binaries to local disk (`uploads/documents/`) via `document.filePath`, still visible in the legacy delete/stream fallbacks at [backend/controllers/documentController.js:250-256](backend/controllers/documentController.js#L250-L256) and [backend/controllers/documentController.js:310-335](backend/controllers/documentController.js#L310-L335), alongside static `/uploads` mounting in [backend/server.js:67](backend/server.js#L67).
+- **After (GridFS Persistence):** Uploaded **Document** buffers are streamed into MongoDB GridFS (`documents.files` and `documents.chunks`) via [backend/utils/gridfs.js:25-51](backend/utils/gridfs.js#L25-L51), invoked during upload at [backend/controllers/documentController.js:43-55](backend/controllers/documentController.js#L43-L55) and streamed back from GridFS at [backend/controllers/documentController.js:353-367](backend/controllers/documentController.js#L353-L367).
+- **Why New Approach Is Better:** Splits **Document** binaries into 255 KB chunks inside MongoDB, providing self-contained, container-portable persistence without adding an external object-storage vendor such as AWS S3.
 
-### Decision 2: Timezone-Aware Daily Streak & XP Evaluation
+### Decision 2: Timezone-Aware Daily Streak & Experience Points (XP) Evaluation
 
-- **Problem Solved:** Evaluating daily streak cutoffs at UTC midnight causes mid-session streak breaks for international students (e.g. at 5:30 AM in India, UTC+5:30).
-- **Named Principle:** **Domain-Driven Single Responsibility Principle (SRP).**
-- **Code Locations:** [frontend/src/utils/axiosInstance.js:37](frontend/src/utils/axiosInstance.js#L37), [backend/middleware/auth.js:25-33](backend/middleware/auth.js#L25-L33), [backend/services/studyProgressService.js:9-16](backend/services/studyProgressService.js#L9-L16).
-- **Before / Alternative Design:** Single root UTC timestamp `lastStudyDate` evaluated at server midnight (evidenced in [backend/scripts/migrateStreaks.js:1-55](backend/scripts/migrateStreaks.js#L1-L55)).
-- **Why New Approach Is Better:** Client passes `X-Timezone` header (`Intl.DateTimeFormat().resolvedOptions().timeZone`); backend evaluates calendar days via `Intl.DateTimeFormat('en-CA', { timeZone })`, ensuring midnight transitions match the student's physical location.
-- **Historical Note:** _Pre-refactor state is verified via migration script artifacts; earlier Git commit history is unverified._
+- **Issue Solved:** Evaluating **Daily Streak** cutoffs at UTC midnight causes mid-day streak breaks for a **User Profile** in non-UTC timezones (e.g., 5:30 AM in India, UTC+5:30).
+- **Named Principle:** **Single Responsibility Principle (SRP).**
+- **Before (Root UTC Streak Fields):** Earlier streak logic stored root-level `lastStudyDate`, `currentStreak`, `longestStreak`, and `totalStudyDays` directly on `User` documents, evidenced by the migration script [backend/scripts/migrateStreaks.js:33-74](backend/scripts/migrateStreaks.js#L33-L74) and legacy helper [backend/controllers/authController.js:1136-1152](backend/controllers/authController.js#L1136-L1152).
+- **After (Timezone-Injected `localDate` & `studyStats`):** The client attaches `X-Timezone` via [frontend/src/utils/axiosInstance.js:37](frontend/src/utils/axiosInstance.js#L37), auth middleware synchronizes `user.timezone` at [backend/middleware/auth.js:25-33](backend/middleware/auth.js#L25-L33), and `getLocalDateString()` at [backend/services/studyProgressService.js:9-16](backend/services/studyProgressService.js#L9-L16) computes `localDate` (`YYYY-MM-DD`) via `Intl.DateTimeFormat('en-CA', { timeZone })` for **Study Session** and `user.studyStats` updates.
+- **Why New Approach Is Better:** Calendar-day boundaries for **Daily Streak** and daily **Focus Session** caps match the physical location of the **User Profile** rather than server UTC midnight.
 
 ### Decision 3: Centralized Study Progress Service (Single Source of Truth)
 
-- **Problem Solved:** Multiple subsystems award XP (document upload, flashcards, quizzes, focus sessions, podcasts). Duplicating streak and XP formulas across multiple controllers causes code duplication and mathematical inconsistencies.
+- **Issue Solved:** Multiple features award **Experience Points (XP)** (**Document** uploads, **Flashcard Set** reviews, **Quiz** completions, and **Focus Sessions**). Keeping streak or XP updates inside individual controllers causes duplicated rules and inconsistent **Daily Streak** calculations.
 - **Named Principle:** **Single Responsibility Principle (SRP) & Don't Repeat Yourself (DRY).**
-- **Code Locations:** [backend/services/studyProgressService.js:46-163](backend/services/studyProgressService.js#L46-L163), [backend/config/gamification.js:1-28](backend/config/gamification.js#L1-L28).
-  Invoked from: [documentController.js:63-70](backend/controllers/documentController.js#L63-L70), [quizController.js:161-168](backend/controllers/quizController.js#L161-L168), [flashcardController.js:201-208](backend/controllers/flashcardController.js#L201-L208), [focusController.js:256-266](backend/controllers/focusController.js#L256-L266).
-- **Before / Alternative Design:** Decentralized business logic embedded across individual controller routes.
-- **Why New Approach Is Better:** Consolidates level formulas, streak evaluations, daily caps, and idempotency checks into one auditable service.
-- **Historical Note:** _An intentional architectural design pattern rather than a documented historical Git refactor._
+- **Before (Auth-Controller Streak Endpoint & Inline User Mutations):** Streak recording and user-level streak migrations originally lived in `authController.js`, evidenced by the deprecated `recordStudyActivity` endpoint stub in [backend/controllers/authController.js:1154-1165](backend/controllers/authController.js#L1154-L1165) (`// Deprecated: Streak is now calculated via backend studyProgressService.js based on point thresholds`) and the cleanup script [backend/refactor.cjs:5-34](backend/refactor.cjs#L5-L34) that stripped inline `migrateUserStreaks()` calls and legacy root-level streak fields from `authController.js`.
+- **After (Centralized `studyProgressService` & `STUDY_CONFIG`):** All **Experience Points (XP)** weights, **Gamification Level** math, **Daily Streak** evaluation, daily **Focus Session** XP caps, and **Study Session** idempotency checks are consolidated in [backend/services/studyProgressService.js:46-163](backend/services/studyProgressService.js#L46-L163) and [backend/config/gamification.js:1-28](backend/config/gamification.js#L1-L28), and invoked uniformly from:
+  - [backend/controllers/documentController.js:63-70](backend/controllers/documentController.js#L63-L70) (`upload_document`)
+  - [backend/controllers/quizController.js:161-168](backend/controllers/quizController.js#L161-L168) (`quiz_completed`)
+  - [backend/controllers/flashcardController.js:201-208](backend/controllers/flashcardController.js#L201-L208) (`flashcard_review`)
+  - [backend/controllers/focusController.js:256-266](backend/controllers/focusController.js#L256-L266) (`focus_session`)
+- **Why New Approach Is Better:** Consolidates **Experience Points (XP)** formulas, **Daily Streak** transitions, daily caps, and idempotency into one auditable domain service instead of spreading streak logic across authentication and feature controllers.
 
 ---
 
@@ -166,7 +167,7 @@ flowchart TD
 [Domain Controllers & Services]
   (documentController, quizController, podcastController, studyProgressService)
              │
-             │  Clean Domain Objects & Strict JSON Schemas
+             │  Clean Domain Objects & Validated JSON
              ▼
 ┌────────────────────────────────────────────────────────┐
 │             ARCHITECTURAL BOUNDARY ADAPTERS            │
@@ -179,14 +180,14 @@ flowchart TD
 [External AI Providers & Binaries]
 ```
 
-- **Protected Dependency:** Core controllers never import `@google/genai` or speech synthesis SDKs directly. All prompt templates, JSON schema validation, and audio stitching are isolated inside [backend/utils/geminiService.js](backend/utils/geminiService.js) and [backend/utils/ttsService.js](backend/utils/ttsService.js). Vendor API changes do not pollute domain controllers.
-- **Documented Boundary Exception:** [backend/controllers/podcastController.js:251-268](backend/controllers/podcastController.js#L251-L268) directly checks `fs.existsSync` and uses `fs.createReadStream` to stream audio from `uploads/podcasts/` rather than delegating streaming to a dedicated storage abstraction.
+- **Protected Dependency:** Core domain controllers never import `@google/genai` or speech synthesis SDKs directly. All instruction templates, JSON parsing, **Question** validation, and **Podcast** audio stitching are isolated inside [backend/utils/geminiService.js](backend/utils/geminiService.js) and [backend/utils/ttsService.js](backend/utils/ttsService.js). Vendor API changes do not leak into domain controllers.
+- **Documented Boundary Exception:** [backend/controllers/podcastController.js:251-268](backend/controllers/podcastController.js#L251-L268) directly invokes `fs.existsSync` and `fs.createReadStream` to stream **Podcast** **Chapter** audio from `uploads/podcasts/` rather than delegating audio storage and streaming behind a dedicated storage adapter.
 
 ---
 
 ## 5. AI Development Tools
 
-1. **Google Gemini 2.0 / 1.5 Flash (`@google/genai`):** Runtime AI engine for generating flashcards, 4-option quizzes, document summaries, and podcast dialogue scripts.
+1. **Google Gemini (`gemini-3.1-flash-lite` via `@google/genai`):** Runtime AI engine in [backend/utils/geminiService.js](backend/utils/geminiService.js) for generating **Flashcard Sets**, 4-option **Quizzes**, **Summaries**, **Chat Conversation** replies, **Memory Summaries**, and **Podcast** scripts.
 2. **ChatGPT (OpenAI) & Antigravity IDE (Google DeepMind):** Development-time AI assistants used for initial boilerplate generation, React component scaffolding, and documentation drafting.
 3. **Engineering Governance:** All AI-assisted code was manually reviewed, refactored, and verified against project architecture. No AI code was accepted without human review.
 
@@ -194,8 +195,8 @@ flowchart TD
 
 ## 6. Rejected AI Suggestion: AI Plagiarism Detection Feature
 
-- **AI Suggestion:** Add an AI-powered plagiarism detection feature allowing students to upload assignments and check for copied external text.
-- **Reason for Rejection:** CleverPrep's primary domain purpose is personalized active self-study, exam revision, and conceptual mastery—not assignment policing or submission grading. Plagiarism checking would require external web crawler databases and massive server processing outside project scope.
-- **Our Decision:** Prioritized core generative study aids: 4-option quizzes, active recall flashcards, grounded document Q&A, and dual-speaker audio podcasts.
+- **AI Suggestion:** Add an AI-powered plagiarism detection feature allowing **User Profiles** to upload assignments and check for copied external text.
+- **Reason for Rejection:** CleverPrep's domain purpose is personalized active self-study, revision, and conceptual mastery—not assignment policing or grading external work. Plagiarism checking would require external web-crawling indexes and heavy server processing outside project scope.
+- **Our Decision:** Prioritized core generative study aids: 4-option **Quizzes**, active-recall **Flashcard Sets**, grounded **Chat Conversations**, and dual-speaker **Podcasts**.
 - **Design Principle Applied:** **Scope Management and Separation of Concerns (SoC).**
-- **Architectural Outcome:** Preserves high architectural cohesion, remaining focused on self-paced study.
+- **Architectural Outcome:** Preserves high architectural cohesion, keeping the backend focused on self-paced study workflows.

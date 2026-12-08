@@ -355,6 +355,7 @@ const RegisterPage = () => {
                 <input
                   type="text"
                   id="username-input"
+                  autoComplete="username"
                   placeholder="yourusername"
                   onFocus={() => setFocusedField("username")}
                   className="w-full h-12 pl-3 pr-4 bg-transparent outline-none text-sm font-semibold text-slate-850 placeholder-slate-400"
@@ -418,6 +419,7 @@ const RegisterPage = () => {
                 <input
                   type="email"
                   id="email-input"
+                  autoComplete="email"
                   placeholder="name@domain.com"
                   onFocus={() => setFocusedField("email")}
                   className="w-full h-12 pl-3 pr-4 bg-transparent outline-none text-sm font-semibold text-slate-850 placeholder-slate-400"
@@ -466,6 +468,7 @@ const RegisterPage = () => {
                 <input
                   type={showPassword ? "text" : "password"}
                   id="password-input"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   onFocus={() => setFocusedField("password")}
                   className="w-full h-12 pl-3 pr-10 bg-transparent outline-none text-sm font-semibold text-slate-850 placeholder-slate-400"
@@ -548,6 +551,7 @@ const RegisterPage = () => {
                 <input
                   type={showConfirmPassword ? "text" : "password"}
                   id="confirm-password-input"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   onFocus={() => setFocusedField("confirm")}
                   className="w-full h-12 pl-3 pr-10 bg-transparent outline-none text-sm font-semibold text-slate-850 placeholder-slate-400"
