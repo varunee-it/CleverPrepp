@@ -2,7 +2,7 @@
 
 **Project:** CleverPrep — AI-Powered Personalized Learning & Exam Preparation Platform  
 **Academic Program:** M.Sc. (IT), Dhirubhai Ambani University  
-**Project Guide:** Prof. Shruti Bhilare
+**Project Guide:** Prof. Ankush Chander
 
 ---
 
@@ -48,14 +48,19 @@ flowchart TD
 - **Explanation:** To earn or increment a consecutive **Daily Streak**, a **User Profile** must accumulate at least **50 Experience Points (XP)** in its local calendar day.
 - **Why It Exists:** Ensures each **User Profile** engages in meaningful study effort (such as reviewing 50 **Cards** or completing a 25-minute **Focus Session**) rather than superficial daily sign-ins.
 - **Implementation:** [backend/services/studyProgressService.js:111-118](backend/services/studyProgressService.js#L111-L118) and [backend/config/gamification.js:2](backend/config/gamification.js#L2).
+
   ```javascript
   const todaySessions = await StudySession.find({ userId, localDate });
-  const todayTotalPoints = todaySessions.reduce((acc, curr) => acc + curr.pointsEarned, 0);
+  const todayTotalPoints = todaySessions.reduce(
+    (acc, curr) => acc + curr.pointsEarned,
+    0,
+  );
 
   if (todayTotalPoints >= STUDY_CONFIG.DAILY_STREAK_THRESHOLD) {
     /* advance Daily Streak */
   }
   ```
+
 - **Violation Behavior:** If a **User Profile** earns $< 50$ **Experience Points (XP)** in a local calendar day, the **Daily Streak** is not incremented. Missing a calendar day resets `currentStreak` to `1` upon the next qualifying day (or `0` via streak decay on profile retrieval).
 
 ### Rule 2: Focus Session Daily Experience Points (XP) Cap (500 XP Anti-Farming)
@@ -65,8 +70,13 @@ flowchart TD
 - **Implementation:** [backend/services/studyProgressService.js:73-80](backend/services/studyProgressService.js#L73-L80) and [backend/config/gamification.js:3](backend/config/gamification.js#L3).
   ```javascript
   if (todayFocusPoints + pointsEarned > STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY) {
-    pointsEarned = Math.max(0, STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY - todayFocusPoints);
-    console.log(`[StudyProgress] Focus XP capped for user ${userId}. Earned: ${pointsEarned}`);
+    pointsEarned = Math.max(
+      0,
+      STUDY_CONFIG.MAX_FOCUS_XP_PER_DAY - todayFocusPoints,
+    );
+    console.log(
+      `[StudyProgress] Focus XP capped for user ${userId}. Earned: ${pointsEarned}`,
+    );
   }
   ```
 - **Violation Behavior:** The **Focus Session** duration is still recorded in the **Study Session** for analytics, but awarded **Experience Points (XP)** are clamped to the remaining daily allowance or `0` once the 500 XP cap is reached.
@@ -78,14 +88,17 @@ flowchart TD
 - **Implementation:** [backend/services/studyProgressService.js:52-65](backend/services/studyProgressService.js#L52-L65) and [backend/models/StudySession.js:48-52](backend/models/StudySession.js#L48-L52) (`sparse: true, unique: true`).
   ```javascript
   if (idempotencyKey) {
-    const existingSession = await StudySession.findOne({ userId, idempotencyKey });
+    const existingSession = await StudySession.findOne({
+      userId,
+      idempotencyKey,
+    });
     if (existingSession) {
       return {
         session: existingSession,
         xpEarned: 0,
         totalXP: user.studyStats?.totalPoints || 0,
         currentStreak: user.studyStats?.currentStreak || 0,
-        todayXP: 0
+        todayXP: 0,
       };
     }
   }
@@ -116,13 +129,13 @@ flowchart TD
   ```javascript
   const isVerified = Boolean(user.isEmailVerified || user.emailVerified);
   if (!isVerified) {
-      return res.status(400).json({
-          success: false,
-          error: "Please verify your email before signing in.",
-          statusCode: 400,
-          notVerified: true,
-          email: user.email,
-      });
+    return res.status(400).json({
+      success: false,
+      error: "Please verify your email before signing in.",
+      statusCode: 400,
+      notVerified: true,
+      email: user.email,
+    });
   }
   ```
 - **Violation Behavior:** Returns HTTP 400 (`notVerified: true`), and the client redirects the unverified **User Profile** to `/verify-email`.
@@ -210,13 +223,15 @@ To avoid confusing general coding practices with formal patterns, CleverPrep sep
 ### 1. Verified GoF Design Patterns
 
 #### Adapter Pattern
+
 - **Implementation Location:** [backend/utils/geminiService.js](backend/utils/geminiService.js) and [backend/utils/ttsService.js](backend/utils/ttsService.js)
 - **How It Works in CleverPrep:**
-  - `geminiService.js` adapts the `@google/genai` SDK (`GoogleGenAI` at [lines 11-13](backend/utils/geminiService.js#L11-L13), whose `ai.models.generateContent()` returns raw text/markdown strings) into CleverPrep's domain-oriented interfaces: `generateFlashcards` ([lines 16-138](backend/utils/geminiService.js#L16-L138)) parses and normalizes output into `{ insights, cards }`; `generateQuiz` ([lines 193-346](backend/utils/geminiService.js#L193-L346)) translates `Q:/01-04:/C:/E:/D:` blocks into validated, deduplicated **Question** objects; and `generatePodcastScript` ([lines 472-654](backend/utils/geminiService.js#L472-L654)) strips markdown fences and maps JSON into **Podcast** **Chapters** and **Segments**. *(Simpler helpers in the same module—`generateSummary` at [lines 351-372](backend/utils/geminiService.js#L351-L372), `chatWithContext` at [lines 377-412](backend/utils/geminiService.js#L377-L412), `summarizeMemory` at [lines 416-442](backend/utils/geminiService.js#L416-L442), and `explainConcept` at [lines 446-468](backend/utils/geminiService.js#L446-L468)—wrap prompt construction and `.text` extraction.)*
+  - `geminiService.js` adapts the `@google/genai` SDK (`GoogleGenAI` at [lines 11-13](backend/utils/geminiService.js#L11-L13), whose `ai.models.generateContent()` returns raw text/markdown strings) into CleverPrep's domain-oriented interfaces: `generateFlashcards` ([lines 16-138](backend/utils/geminiService.js#L16-L138)) parses and normalizes output into `{ insights, cards }`; `generateQuiz` ([lines 193-346](backend/utils/geminiService.js#L193-L346)) translates `Q:/01-04:/C:/E:/D:` blocks into validated, deduplicated **Question** objects; and `generatePodcastScript` ([lines 472-654](backend/utils/geminiService.js#L472-L654)) strips markdown fences and maps JSON into **Podcast** **Chapters** and **Segments**. _(Simpler helpers in the same module—`generateSummary` at [lines 351-372](backend/utils/geminiService.js#L351-L372), `chatWithContext` at [lines 377-412](backend/utils/geminiService.js#L377-L412), `summarizeMemory` at [lines 416-442](backend/utils/geminiService.js#L416-L442), and `explainConcept` at [lines 446-468](backend/utils/geminiService.js#L446-L468)—wrap prompt construction and `.text` extraction.)_
   - `ttsService.js` adapts CleverPrep's **Chapter** `segments[]` and logical voice/accent settings (`'Indian'`, `'UK'`, `'Hinglish'`) to multiple incompatible external interfaces—`node-edge-tts` (`EdgeTTS` at [lines 109-122](backend/utils/ttsService.js#L109-L122)), ElevenLabs REST `fetch` ([lines 50-91](backend/utils/ttsService.js#L50-L91)), and `fluent-ffmpeg` filter graphs ([lines 259-288](backend/utils/ttsService.js#L259-L288))—behind `generateChapterAudio` ([lines 125-150](backend/utils/ttsService.js#L125-L150)) and `generateMultiVoiceChapterAudio` ([lines 152-332](backend/utils/ttsService.js#L152-L332)).
 - **Why It Is Useful:** Domain controllers (`aiController.js`, `podcastController.js`) work with normalized **Flashcard Sets**, **Questions**, **Podcast** scripts, and MP3 file paths without importing vendor SDKs or parsing raw provider payloads.
 
 #### Observer Pattern (In-Process)
+
 - **Implementation Location:** [frontend/src/manager/StudySessionManager.js](frontend/src/manager/StudySessionManager.js) and [frontend/src/contexts/StudySessionContext.jsx](frontend/src/contexts/StudySessionContext.jsx)
 - **How It Works in CleverPrep:**
   - `StudySessionManager` implements an **in-process Observer Pattern** (not a distributed Pub-Sub system or message broker). It keeps a listener array `this.listeners = []` ([line 29](frontend/src/manager/StudySessionManager.js#L29)), registers observers via `subscribe(listener)` which returns an unsubscribe cleanup function ([lines 76-83](frontend/src/manager/StudySessionManager.js#L76-L83)), and calls `notify()` ([lines 88-96](frontend/src/manager/StudySessionManager.js#L88-L96)) to inform all registered listeners whenever **Focus Session** state changes (`createSession`, `startSession`, `pauseSession`, `resumeSession`, `cancelSession`, `finalizeSession`, `tick`).
@@ -228,11 +243,13 @@ To avoid confusing general coding practices with formal patterns, CleverPrep sep
 ### 2. Architectural Patterns & Techniques
 
 #### Finite State Machine (FSM)
+
 - **Implementation Location:** [frontend/src/manager/StudySessionManager.js](frontend/src/manager/StudySessionManager.js)
 - **How It Works in CleverPrep:** Models the primary **Focus Session** lifecycle as `created → running ⇄ paused → finalizing → completed`, with cancellation (`created`, `running`, or `paused` → `cancelled`) handled as a separate transition via `cancelSession()` ([lines 347-367](frontend/src/manager/StudySessionManager.js#L347-L367)). Guard functions (`canStart`, `canPause`, `canResume`, `canComplete`, `canCancel`, `canReset` at [lines 38-60](frontend/src/manager/StudySessionManager.js#L38-L60)) prevent invalid transitions before `this.session.status` mutates ([lines 260-501](frontend/src/manager/StudySessionManager.js#L260-L501)). This is an explicit FSM implementation using status guards, **not** the GoF State Pattern with polymorphic state classes.
 - **Why It Is Useful:** Prevents illegal transitions such as pausing an unstarted **Focus Session** or finalizing an already paused timer.
 
 #### Service Layer
+
 - **Implementation Location:** [backend/services/studyProgressService.js](backend/services/studyProgressService.js) and [backend/services/avatarStorageService.js](backend/services/avatarStorageService.js)
 - **How It Works in CleverPrep:**
   - `studyProgressService.js` centralizes **Experience Points (XP)** formulas (`calculatePoints`, [lines 21-40](backend/services/studyProgressService.js#L21-L40)), timezone-aware `localDate` conversion (`getLocalDateString`, [lines 9-16](backend/services/studyProgressService.js#L9-L16)), **Daily Streak** and idempotency handling (`recordStudyActivity`, [lines 46-163](backend/services/studyProgressService.js#L46-L163)), and dashboard aggregations (`getUserAnalytics`, [lines 168-392](backend/services/studyProgressService.js#L168-L392)).
@@ -240,11 +257,13 @@ To avoid confusing general coding practices with formal patterns, CleverPrep sep
 - **Why It Is Useful:** Keeps controllers thin and prevents duplicating gamification or image-processing rules across routes.
 
 #### Middleware Pipeline
+
 - **Implementation Location:** [backend/server.js](backend/server.js), [backend/middleware/auth.js](backend/middleware/auth.js), [backend/middleware/rateLimiter.js](backend/middleware/rateLimiter.js), and [backend/middleware/errorHandler.js](backend/middleware/errorHandler.js)
 - **How It Works in CleverPrep:** Express processes incoming HTTP requests sequentially through CORS/JSON parsing ([server.js:38-64](backend/server.js#L38-L64)), route-level rate limiting (`authLimiter` / `emailLimiter`, [rateLimiter.js:3-25](backend/middleware/rateLimiter.js#L3-L25)), JWT verification and timezone sync (`protect`, [auth.js:4-62](backend/middleware/auth.js#L4-L62)), controller execution, 404 forwarding ([server.js:106-110](backend/server.js#L106-L110)), and centralized error formatting (`errorHandler`, [errorHandler.js:1-48](backend/middleware/errorHandler.js#L1-L48)).
 - **Why It Is Useful:** Separates cross-cutting concerns (authentication, rate limiting, error normalization) from domain controllers.
 
 #### Asynchronous Background Job Pipeline (In-Process)
+
 - **Implementation Location:** [backend/controllers/podcastController.js](backend/controllers/podcastController.js), [backend/models/GenerationJob.js](backend/models/GenerationJob.js), and [backend/utils/backgroundAudioWorker.js](backend/utils/backgroundAudioWorker.js)
 - **How It Works in CleverPrep:** Podcast generation runs asynchronously **within the Express backend process**—there is **no separate message broker or distributed job queue**. `GenerationJob` ([GenerationJob.js:3-22](backend/models/GenerationJob.js#L3-L22)) stores job status (`pending`, `processing`, `retrying`, `completed`, `failed`), progress, and error state in MongoDB. `generatePodcast` ([podcastController.js:39-63](backend/controllers/podcastController.js#L39-L63)) creates the `GenerationJob` record, starts `runGenerationPipeline(job._id)` ([lines 65-160](backend/controllers/podcastController.js#L65-L160)) without keeping the HTTP request open, and returns HTTP `201` with `jobId`. Once the **Podcast** script is saved, audio processing runs through the background worker `processPodcastAudio` ([backgroundAudioWorker.js:7-77](backend/utils/backgroundAudioWorker.js#L7-L77)) in batches (`CONCURRENCY_LIMIT = 2`), while clients poll `GET /api/podcasts/jobs/:id`.
 - **Why It Is Useful:** Prevents HTTP request timeouts during multi-step LLM script generation and FFmpeg/TTS audio synthesis without requiring external queue infrastructure.

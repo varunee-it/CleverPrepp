@@ -50,6 +50,7 @@ npm run dev --prefix frontend
 ```
 
 ### Access Points
+
 - **Frontend Web Application:** [http://localhost:5173](http://localhost:5173)
 - **Backend REST API:** [http://localhost:5050](http://localhost:5050)
 - **Backend Unit Tests:** `npm test --prefix backend`
@@ -71,45 +72,45 @@ FRONTEND_URL=http://localhost:5173
 CLIENT_URL=http://localhost:5173
 ```
 
-| Variable | Required | Default | Purpose in Code |
-|---|---|---|---|
-| `MONGO_URI` | **Yes** | — | MongoDB & GridFS connection URI ([backend/config/db.js](backend/config/db.js)) |
-| `JWT_SECRET` | **Yes** | — | Signing and verifying JWT authentication tokens ([backend/controllers/authController.js](backend/controllers/authController.js), [backend/middleware/auth.js](backend/middleware/auth.js)) |
-| `GEMINI_API_KEY` | **Yes** | — | Google Gemini API key (`process.exit(1)` if unset at [backend/utils/geminiService.js](backend/utils/geminiService.js)) |
-| `PORT` | No | `5050` | Express server port ([backend/server.js](backend/server.js)) |
-| `NODE_ENV` | No | `development` | Enables verbose Focus Session sync logs in `development`; set to `production` in `docker-compose.yml` |
-| `FRONTEND_URL` | No | — | Extra frontend origin added to the backend **CORS** whitelist (`http://localhost:5173` and `http://localhost:5174` are allowed by default in [backend/server.js](backend/server.js)) |
-| `CLIENT_URL` | No | `http://localhost:5173` | Frontend base URL used to build **password-reset email links** ([backend/controllers/authController.js](backend/controllers/authController.js)) |
+| Variable         | Required | Default                 | Purpose in Code                                                                                                                                                                            |
+| ---------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MONGO_URI`      | **Yes**  | —                       | MongoDB & GridFS connection URI ([backend/config/db.js](backend/config/db.js))                                                                                                             |
+| `JWT_SECRET`     | **Yes**  | —                       | Signing and verifying JWT authentication tokens ([backend/controllers/authController.js](backend/controllers/authController.js), [backend/middleware/auth.js](backend/middleware/auth.js)) |
+| `GEMINI_API_KEY` | **Yes**  | —                       | Google Gemini API key (`process.exit(1)` if unset at [backend/utils/geminiService.js](backend/utils/geminiService.js))                                                                     |
+| `PORT`           | No       | `5050`                  | Express server port ([backend/server.js](backend/server.js))                                                                                                                               |
+| `NODE_ENV`       | No       | `development`           | Enables verbose Focus Session sync logs in `development`; set to `production` in `docker-compose.yml`                                                                                      |
+| `FRONTEND_URL`   | No       | —                       | Extra frontend origin added to the backend **CORS** whitelist (`http://localhost:5173` and `http://localhost:5174` are allowed by default in [backend/server.js](backend/server.js))       |
+| `CLIENT_URL`     | No       | `http://localhost:5173` | Frontend base URL used to build **password-reset email links** ([backend/controllers/authController.js](backend/controllers/authController.js))                                            |
 
 ### Optional Backend Feature Variables (`backend/.env`)
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `JWT_EXPIRES_IN` | `7d` | Token lifetime for issued JWTs |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` | `smtp.gmail.com`, `587`, —, —, `"CleverPrep" <no-reply@cleverprep.com>` | SMTP transport for OTP verification and password-reset emails ([backend/utils/sendEmail.js](backend/utils/sendEmail.js)) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | Google OAuth sign-in verification and token exchange ([backend/controllers/authController.js](backend/controllers/authController.js)) |
-| `TTS_PROVIDER` | `edge` | Podcast speech synthesis provider (`edge` or `elevenlabs` in [backend/utils/ttsService.js](backend/utils/ttsService.js)) |
-| `ELEVENLABS_API_KEY` | — | Required only if `TTS_PROVIDER=elevenlabs` |
-| `MAX_FILE_SIZE` | `10485760` | Maximum PDF upload size in bytes (10 MB) ([backend/config/multer.js](backend/config/multer.js)) |
-| `MIN_XP_SESSION_MINUTES` | `15` | Minimum Focus Session duration (minutes) eligible for XP ([backend/controllers/focusController.js](backend/controllers/focusController.js)) |
+| Variable                                                             | Default                                                                 | Purpose                                                                                                                                     |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JWT_EXPIRES_IN`                                                     | `7d`                                                                    | Token lifetime for issued JWTs                                                                                                              |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` | `smtp.gmail.com`, `587`, —, —, `"CleverPrep" <no-reply@cleverprep.com>` | SMTP transport for OTP verification and password-reset emails ([backend/utils/sendEmail.js](backend/utils/sendEmail.js))                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                           | —                                                                       | Google OAuth sign-in verification and token exchange ([backend/controllers/authController.js](backend/controllers/authController.js))       |
+| `TTS_PROVIDER`                                                       | `edge`                                                                  | Podcast speech synthesis provider (`edge` or `elevenlabs` in [backend/utils/ttsService.js](backend/utils/ttsService.js))                    |
+| `ELEVENLABS_API_KEY`                                                 | —                                                                       | Required only if `TTS_PROVIDER=elevenlabs`                                                                                                  |
+| `MAX_FILE_SIZE`                                                      | `10485760`                                                              | Maximum PDF upload size in bytes (10 MB) ([backend/config/multer.js](backend/config/multer.js))                                             |
+| `MIN_XP_SESSION_MINUTES`                                             | `15`                                                                    | Minimum Focus Session duration (minutes) eligible for XP ([backend/controllers/focusController.js](backend/controllers/focusController.js)) |
 
 ### Optional Frontend Variables (`frontend/.env`)
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `VITE_API_URL` | `""` (relative `/api`) | Backend API base URL (`""` works with the Nginx `/api/` proxy in Docker and Vite `/api` proxy in local dev) |
-| `VITE_GOOGLE_CLIENT_ID` | — | Google OAuth Client ID for frontend Sign-In (`LoginPage.jsx` / `RegisterPage.jsx`) |
+| Variable                | Default                | Purpose                                                                                                     |
+| ----------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL`          | `""` (relative `/api`) | Backend API base URL (`""` works with the Nginx `/api/` proxy in Docker and Vite `/api` proxy in local dev) |
+| `VITE_GOOGLE_CLIENT_ID` | —                      | Google OAuth Client ID for frontend Sign-In (`LoginPage.jsx` / `RegisterPage.jsx`)                          |
 
 ---
 
 ## 5. Our Team
 
 **Academic Program:** M.Sc. (IT), Dhirubhai Ambani University  
-**Project Guide:** Prof. Shruti Bhilare  
+**Project Guide:** Prof. Ankush Chander
 
-| Enrollment Number | Team Member |
-|---|---|
-| 202512001 | Shruti Makwana |
-| 202512064 | Krisha Shah |
-| 202512067 | Varunee Agrawal |
-| 202512085 | Hardi Dhadhal |
+| Enrollment Number | Team Member     |
+| ----------------- | --------------- |
+| 202512001         | Shruti Makwana  |
+| 202512064         | Krisha Shah     |
+| 202512067         | Varunee Agrawal |
+| 202512085         | Hardi Dhadhal   |
